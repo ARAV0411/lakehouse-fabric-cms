@@ -1,0 +1,160 @@
+{
+  "name": "03_Transform_Silver",
+  "objectType": "Pipeline",
+  "properties": {
+    "description": "Sequentially runs Silver-layer Fabric notebooks. Each notebook reads from bronze_lakehouse and writes (MERGE/UPSERT) to silver_lakehouse.",
+    "activities": [
+      {
+        "name": "Silver_Patient_Dim",
+        "type": "TridentNotebook",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "1.00:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 120
+        },
+        "typeProperties": {
+          "notebookId": "{{silver_patient_dim_notebook_id}}",
+          "workspaceId": "{{workspace_id}}",
+          "parameters": {
+            "reporting_date": {
+              "value": "@pipeline().parameters.reporting_date",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Silver_Location_Dim",
+        "type": "TridentNotebook",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.30:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 60
+        },
+        "typeProperties": {
+          "notebookId": "{{silver_location_dim_notebook_id}}",
+          "workspaceId": "{{workspace_id}}",
+          "parameters": {
+            "reporting_date": {
+              "value": "@pipeline().parameters.reporting_date",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Silver_Provider_Dim",
+        "type": "TridentNotebook",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.30:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 60
+        },
+        "typeProperties": {
+          "notebookId": "{{silver_provider_dim_notebook_id}}",
+          "workspaceId": "{{workspace_id}}",
+          "parameters": {
+            "reporting_date": {
+              "value": "@pipeline().parameters.reporting_date",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Silver_Inpatient_Admission_Fact",
+        "type": "TridentNotebook",
+        "dependsOn": [
+          {
+            "activity": "Silver_Patient_Dim",
+            "dependencyConditions": ["Succeeded"]
+          },
+          {
+            "activity": "Silver_Location_Dim",
+            "dependencyConditions": ["Succeeded"]
+          },
+          {
+            "activity": "Silver_Provider_Dim",
+            "dependencyConditions": ["Succeeded"]
+          }
+        ],
+        "policy": {
+          "timeout": "2.00:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 120
+        },
+        "typeProperties": {
+          "notebookId": "{{silver_inpatient_admission_notebook_id}}",
+          "workspaceId": "{{workspace_id}}",
+          "parameters": {
+            "reporting_date": {
+              "value": "@pipeline().parameters.reporting_date",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Silver_Readmission_Fact",
+        "type": "TridentNotebook",
+        "dependsOn": [
+          {
+            "activity": "Silver_Inpatient_Admission_Fact",
+            "dependencyConditions": ["Succeeded"]
+          }
+        ],
+        "policy": {
+          "timeout": "1.00:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 120
+        },
+        "typeProperties": {
+          "notebookId": "{{silver_readmission_fact_notebook_id}}",
+          "workspaceId": "{{workspace_id}}",
+          "parameters": {
+            "reporting_date": {
+              "value": "@pipeline().parameters.reporting_date",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "Silver_ED_Encounter_Fact",
+        "type": "TridentNotebook",
+        "dependsOn": [
+          {
+            "activity": "Silver_Patient_Dim",
+            "dependencyConditions": ["Succeeded"]
+          }
+        ],
+        "policy": {
+          "timeout": "1.00:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 120
+        },
+        "typeProperties": {
+          "notebookId": "{{silver_ed_encounter_notebook_id}}",
+          "workspaceId": "{{workspace_id}}",
+          "parameters": {
+            "reporting_date": {
+              "value": "@pipeline().parameters.reporting_date",
+              "type": "string"
+            }
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "reporting_date": {
+        "type": "string",
+        "defaultValue": "@formatDateTime(utcnow(), 'yyyy-MM-dd')"
+      }
+    },
+    "variables": {},
+    "annotations": []
+  }
+}

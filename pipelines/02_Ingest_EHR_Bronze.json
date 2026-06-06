@@ -1,0 +1,172 @@
+{
+  "name": "02_Ingest_EHR_Bronze",
+  "objectType": "Pipeline",
+  "properties": {
+    "description": "Reads ehr_table_registry.json and runs a Copy activity per table into Bronze Lakehouse (Delta format, V-Order enabled). Handles full_replace and incremental_watermark strategies.",
+    "activities": [
+      {
+        "name": "Read_Table_Registry",
+        "type": "Lookup",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.00:05:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 30
+        },
+        "typeProperties": {
+          "source": {
+            "type": "JsonSource",
+            "storeSettings": {
+              "type": "AzureBlobFSReadSettings",
+              "recursive": false
+            },
+            "formatSettings": {
+              "type": "JsonReadSettings"
+            }
+          },
+          "dataset": {
+            "referenceName": "DS_Config_Json",
+            "type": "DatasetReference",
+            "parameters": {
+              "file_path": "config/ehr_table_registry.json"
+            }
+          },
+          "firstRowOnly": false
+        }
+      },
+      {
+        "name": "ForEach_Table",
+        "type": "ForEach",
+        "dependsOn": [
+          {
+            "activity": "Read_Table_Registry",
+            "dependencyConditions": ["Succeeded"]
+          }
+        ],
+        "typeProperties": {
+          "items": {
+            "value": "@activity('Read_Table_Registry').output.value[0].ehr_tables",
+            "type": "Expression"
+          },
+          "isSequential": false,
+          "batchCount": 5,
+          "activities": [
+            {
+              "name": "Build_Watermark_Filter",
+              "type": "SetVariable",
+              "dependsOn": [],
+              "typeProperties": {
+                "variableName": "watermark_filter",
+                "value": {
+                  "value": "@if(equals(item().load_type, 'incremental_watermark'), concat(' WHERE ', item().watermark_column, ' >= DATEADD(day, -', string(item().watermark_lookback_days), ', GETDATE())'), '')",
+                  "type": "Expression"
+                }
+              }
+            },
+            {
+              "name": "Build_Source_Query",
+              "type": "SetVariable",
+              "dependsOn": [
+                {
+                  "activity": "Build_Watermark_Filter",
+                  "dependencyConditions": ["Succeeded"]
+                }
+              ],
+              "typeProperties": {
+                "variableName": "source_query",
+                "value": {
+                  "value": "@if(not(equals(item().custom_query, null)), item().custom_query, concat('SELECT * FROM ', item().schema_name, '.', item().table_name, variables('watermark_filter')))",
+                  "type": "Expression"
+                }
+              }
+            },
+            {
+              "name": "Copy_To_Bronze",
+              "type": "Copy",
+              "dependsOn": [
+                {
+                  "activity": "Build_Source_Query",
+                  "dependencyConditions": ["Succeeded"]
+                }
+              ],
+              "policy": {
+                "timeout": "1.00:00:00",
+                "retry": 2,
+                "retryIntervalInSeconds": 60,
+                "secureOutput": false,
+                "secureInput": false
+              },
+              "typeProperties": {
+                "source": {
+                  "type": "SqlServerSource",
+                  "sqlReaderQuery": {
+                    "value": "@variables('source_query')",
+                    "type": "Expression"
+                  },
+                  "queryTimeout": "02:00:00",
+                  "partitionOption": "None"
+                },
+                "sink": {
+                  "type": "LakehouseTableSink",
+                  "tableActionOption": {
+                    "value": "@if(equals(item().load_type, 'full_replace'), 'OverwriteTable', 'Append')",
+                    "type": "Expression"
+                  }
+                },
+                "enableStaging": false,
+                "parallelCopies": 4,
+                "dataIntegrationUnits": 4,
+                "translator": {
+                  "type": "TabularTranslator",
+                  "typeConversion": true,
+                  "typeConversionSettings": {
+                    "allowDataTruncation": true,
+                    "treatBooleanAsNumber": false
+                  }
+                }
+              },
+              "inputs": [
+                {
+                  "referenceName": "DS_EHR_SqlServer",
+                  "type": "DatasetReference"
+                }
+              ],
+              "outputs": [
+                {
+                  "referenceName": "DS_Bronze_Lakehouse_Table",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "table_name": {
+                      "value": "@item().bronze_table",
+                      "type": "Expression"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "parameters": {
+      "reporting_date": {
+        "type": "string",
+        "defaultValue": "@formatDateTime(utcnow(), 'yyyy-MM-dd')"
+      }
+    },
+    "variables": {
+      "watermark_filter": { "type": "String", "defaultValue": "" },
+      "source_query":     { "type": "String", "defaultValue": "" }
+    },
+    "annotations": [],
+    "_linked_services_required": [
+      "LS_EHR_SqlServer  -- SQL Server via On-premises Data Gateway pointing to ehr-source.example.com,1433 / EHR",
+      "LS_Bronze_Lakehouse   -- Fabric Lakehouse linked service for bronze_lakehouse workspace item"
+    ],
+    "_datasets_required": [
+      "DS_EHR_SqlServer         -- SqlServer dataset using LS_EHR_SqlServer",
+      "DS_Bronze_Lakehouse_Table    -- LakehouseTable dataset with table_name parameter",
+      "DS_Config_Json               -- JSON dataset pointing to config folder in repo storage"
+    ]
+  }
+}

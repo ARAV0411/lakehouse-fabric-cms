@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.env
+
+# Jupyter / Spark checkpoints
+.ipynb_checkpoints/
+.spark-events/
+derby.log
+
+# Fabric local dev
+*.lnk
+.trident/
+
+# Delta Lake local
+_delta_log/
+*.parquet
+*.snappy.parquet
+
+# Secrets / creds — NEVER commit these
+*.pem
+*.p12
+secrets.json
+local_settings.json
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,261 @@
+{
+  "_comment": "Parameter table that drives the Bronze ingestion pipeline. load_type: full_replace | incremental_watermark | incremental_append. Fabric pipeline iterates this list via ForEach.",
+  "ehr_tables": [
+
+    {
+      "group": "patient_core",
+      "table_name": "PATIENT",
+      "schema_name": "dbo",
+      "load_type": "incremental_watermark",
+      "watermark_column": "UPDATE_DATE",
+      "watermark_lookback_days": 1,
+      "primary_key": ["PAT_ID"],
+      "bronze_table": "ehr_patient",
+      "custom_query": null,
+      "description": "Patient master demographics"
+    },
+    {
+      "group": "patient_core",
+      "table_name": "PATIENT_2",
+      "schema_name": "dbo",
+      "load_type": "incremental_watermark",
+      "watermark_column": "UPDATE_DATE",
+      "watermark_lookback_days": 1,
+      "primary_key": ["PAT_ID"],
+      "bronze_table": "ehr_patient_2",
+      "custom_query": null,
+      "description": "Extended patient demographics (deceased, VIP flags)"
+    },
+    {
+      "group": "patient_core",
+      "table_name": "PATIENT_3",
+      "schema_name": "dbo",
+      "load_type": "full_replace",
+      "watermark_column": null,
+      "watermark_lookback_days": null,
+      "primary_key": ["PAT_ID"],
+      "bronze_table": "ehr_patient_3",
+      "custom_query": "SELECT PAT_ID, IS_TEST_PAT_YN, CREATE_INSTANT_UTC FROM dbo.PATIENT_3",
+      "description": "Patient test/validation flags — small, always full-replace"
+    },
+    {
+      "group": "patient_core",
+      "table_name": "PATIENT_4",
+      "schema_name": "dbo",
+      "load_type": "incremental_watermark",
+      "watermark_column": "UPDATE_DATE",
+      "watermark_lookback_days": 1,
+      "primary_key": ["PAT_ID"],
+      "bronze_table": "ehr_patient_4",
+      "custom_query": null,
+      "description": "Gender identity, sex assigned at birth extensions"
+    },
+    {
+      "group": "patient_core",
+      "table_name": "PATIENT_RACE",
+      "schema_name": "dbo",
+      "load_type": "incremental_watermark",
+      "watermark_column": "UPDATE_DATE",
+      "watermark_lookback_days": 1,
+      "primary_key": ["PAT_ID", "LINE"],
+      "bronze_table": "ehr_patient_race",
+      "custom_query": null,
+      "description": "Patient race records (multi-valued)"
+    },
+    {
+      "group": "patient_core",
+      "table_name": "PAT_MERGE_HISTORY",
+      "schema_name": "dbo",
+      "load_type": "incremental_append",
+      "watermark_column": "MERGE_DATE",
+      "watermark_lookback_days": 7,
+      "primary_key": ["PAT_ID", "PATIENT_MRG_HIST"],
+      "bronze_table": "ehr_pat_merge_history",
+      "custom_query": "SELECT PAT_ID, PATIENT_MRG_HIST FROM dbo.PAT_MERGE_HISTORY",
+      "description": "Patient merge / unmerge audit trail"
+    },
+    {
+      "group": "patient_core",
+      "table_name": "IDENTITY_ID_HX",
+      "schema_name": "dbo",
+      "load_type": "incremental_append",
+      "watermark_column": null,
+      "watermark_lookback_days": null,
+      "primary_key": ["OLD_PAT_ID", "ID_TYPE_HX"],
+      "bronze_table": "ehr_identity_id_hx",
+      "custom_query": "SELECT OLD_PAT_ID, ID_TYPE_HX, ID_HX, IDENTITY_NEW_ID, ID_CHG_TYPE_C FROM dbo.IDENTITY_ID_HX WHERE ID_CHG_TYPE_C IN (1,2,3)",
+      "description": "Patient identifier history for EMPI cross-referencing"
+    },
+
+    {
+      "group": "encounter_facts",
+      "table_name": "F_IP_HSP_ADMISSION",
+      "schema_name": "dbo",
+      "load_type": "incremental_watermark",
+      "watermark_column": "HOSP_ADM_DATE",
+      "watermark_lookback_days": 3,
+      "primary_key": ["PAT_ENC_CSN_ID"],
+      "bronze_table": "ehr_f_ip_hsp_admission",
+      "custom_query": null,
+      "description": "Inpatient admission facts: DRG, LOS, discharge disposition, readmission flags"
+    },
+    {
+      "group": "encounter_facts",
+      "table_name": "F_IP_READMISSION_LINK",
+      "schema_name": "dbo",
+      "load_type": "incremental_watermark",
+      "watermark_column": "FIRST_DISCH_DTTM",
+      "watermark_lookback_days": 35,
+      "primary_key": ["FIRST_ADMIT_PAT_ENC_CSN_ID", "READMIT_PAT_ENC_CSN_ID"],
+      "bronze_table": "ehr_f_ip_readmission_link",
+      "custom_query": null,
+      "description": "Epic pre-calculated readmission linkage. Lookback 35 days to capture 30-day window with lag"
+    },
+    {
+      "group": "encounter_facts",
+      "table_name": "F_ED_ENCOUNTERS",
+      "schema_name": "dbo",
+      "load_type": "incremental_watermark",
+      "watermark_column": "ADT_ARRIVAL_DATE",
+      "watermark_lookback_days": 3,
+      "primary_key": ["PAT_ENC_CSN_ID"],
+      "bronze_table": "ehr_f_ed_encounters",
+      "custom_query": null,
+      "description": "Emergency Department encounter facts with arrival, acuity, disposition"
+    },
+    {
+      "group": "encounter_facts",
+      "table_name": "PAT_ENC_HSP",
+      "schema_name": "dbo",
+      "load_type": "incremental_watermark",
+      "watermark_column": "HOSP_ADMSN_TIME",
+      "watermark_lookback_days": 3,
+      "primary_key": ["PAT_ENC_CSN_ID"],
+      "bronze_table": "ehr_pat_enc_hsp",
+      "custom_query": null,
+      "description": "Hospital encounter base table: admission/discharge times, disposition codes"
+    },
+    {
+      "group": "encounter_facts",
+      "table_name": "V_PAT_ENC",
+      "schema_name": "dbo",
+      "load_type": "incremental_watermark",
+      "watermark_column": "CONTACT_DATE",
+      "watermark_lookback_days": 3,
+      "primary_key": ["PAT_ENC_CSN_ID"],
+      "bronze_table": "ehr_v_pat_enc",
+      "custom_query": null,
+      "description": "All-encounter view: outpatient, inpatient, ED"
+    },
+
+    {
+      "group": "transactions",
+      "table_name": "HSP_TRANSACTIONS",
+      "schema_name": "dbo",
+      "load_type": "incremental_watermark",
+      "watermark_column": "TX_POST_DATE",
+      "watermark_lookback_days": 1,
+      "primary_key": ["TX_ID"],
+      "bronze_table": "ehr_hsp_transactions",
+      "custom_query": "SELECT * FROM dbo.hsp_transactions WHERE TX_POST_DATE >= DATEADD(day, -1, GETDATE())",
+      "description": "Hospital Service Plan transaction ledger (charges, payments, adjustments)"
+    },
+    {
+      "group": "transactions",
+      "table_name": "ARPB_TRANSACTIONS",
+      "schema_name": "dbo",
+      "load_type": "incremental_watermark",
+      "watermark_column": "POST_DATE",
+      "watermark_lookback_days": 1,
+      "primary_key": ["TX_ID"],
+      "bronze_table": "ehr_arpb_transactions",
+      "custom_query": "SELECT * FROM dbo.ARPB_TRANSACTIONS WHERE SERVICE_DATE >= DATEADD(day, -1, GETDATE())",
+      "description": "Accounts Receivable / Professional Billing transaction lines"
+    },
+
+    {
+      "group": "reference_dims",
+      "table_name": "EHR_DEP",
+      "schema_name": "dbo",
+      "load_type": "full_replace",
+      "watermark_column": null,
+      "watermark_lookback_days": null,
+      "primary_key": ["DEPARTMENT_ID"],
+      "bronze_table": "ehr_dep",
+      "custom_query": null,
+      "description": "Department master"
+    },
+    {
+      "group": "reference_dims",
+      "table_name": "EHR_SA",
+      "schema_name": "dbo",
+      "load_type": "full_replace",
+      "watermark_column": null,
+      "watermark_lookback_days": null,
+      "primary_key": ["SERV_AREA_ID"],
+      "bronze_table": "ehr_sa",
+      "custom_query": null,
+      "description": "Service area master"
+    },
+    {
+      "group": "reference_dims",
+      "table_name": "EHR_LOC",
+      "schema_name": "dbo",
+      "load_type": "full_replace",
+      "watermark_column": null,
+      "watermark_lookback_days": null,
+      "primary_key": ["LOC_ID"],
+      "bronze_table": "ehr_loc",
+      "custom_query": null,
+      "description": "Location / facility master"
+    },
+    {
+      "group": "reference_dims",
+      "table_name": "EHR_SER",
+      "schema_name": "dbo",
+      "load_type": "full_replace",
+      "watermark_column": null,
+      "watermark_lookback_days": null,
+      "primary_key": ["PROV_ID"],
+      "bronze_table": "ehr_ser",
+      "custom_query": null,
+      "description": "Provider / clinician master"
+    },
+    {
+      "group": "reference_dims",
+      "table_name": "EHR_EMP",
+      "schema_name": "dbo",
+      "load_type": "full_replace",
+      "watermark_column": null,
+      "watermark_lookback_days": null,
+      "primary_key": ["EPIC_EMP_ID"],
+      "bronze_table": "ehr_emp",
+      "custom_query": null,
+      "description": "Employee / user master"
+    },
+    {
+      "group": "reference_dims",
+      "table_name": "EHR_PRC",
+      "schema_name": "dbo",
+      "load_type": "full_replace",
+      "watermark_column": null,
+      "watermark_lookback_days": null,
+      "primary_key": ["PRC_ID"],
+      "bronze_table": "ehr_prc",
+      "custom_query": null,
+      "description": "Procedure / service type master"
+    },
+    {
+      "group": "reference_dims",
+      "table_name": "EHR_EPP",
+      "schema_name": "dbo",
+      "load_type": "full_replace",
+      "watermark_column": null,
+      "watermark_lookback_days": null,
+      "primary_key": ["BENEFIT_PLAN_ID"],
+      "bronze_table": "ehr_epp",
+      "custom_query": null,
+      "description": "Benefit plan / insurance plan master"
+    }
+  ]
+}

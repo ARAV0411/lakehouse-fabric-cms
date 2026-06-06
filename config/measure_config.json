@@ -1,0 +1,104 @@
+{
+  "_comment": "Registry of CMS / eCQM / QIP measures computed in the Gold layer. Maps measure_code -> silver tables required -> gold output table.",
+  "gold_measures": [
+    {
+      "measure_code": "HRRP_READMISSION_30D",
+      "cms_id": "CMS-HRRP",
+      "title": "Hospital 30-Day All-Cause Readmission Rate",
+      "measure_type": "hospital_operations",
+      "reporting_frequency": "monthly",
+      "gold_table": "gold_cms_readmission_30day",
+      "silver_tables_required": [
+        "silver_lakehouse.fact_inpatient_admission",
+        "silver_lakehouse.fact_readmission_link",
+        "silver_lakehouse.dim_patient",
+        "silver_lakehouse.dim_provider"
+      ],
+      "ehr_source_tables": [
+        "F_IP_HSP_ADMISSION",
+        "F_IP_READMISSION_LINK",
+        "PAT_ENC_HSP",
+        "PATIENT"
+      ],
+      "notebook": "notebooks/gold/nb_gold_cms_readmission_30day.py",
+      "sql_script": "sql_scripts/gold/cms_readmission_30day.sql",
+      "lookback_days": 35,
+      "enabled": true
+    },
+    {
+      "measure_code": "CMS108_VTE",
+      "cms_id": "CMS108v12",
+      "title": "Venous Thromboembolism Prophylaxis",
+      "measure_type": "ecqm",
+      "reporting_frequency": "monthly",
+      "gold_table": "gold_ecqm_vte_108",
+      "silver_tables_required": [
+        "silver_lakehouse.fact_inpatient_admission",
+        "silver_lakehouse.fact_medication_admin",
+        "silver_lakehouse.dim_patient"
+      ],
+      "ehr_source_tables": [
+        "F_IP_HSP_ADMISSION",
+        "PAT_ENC_HSP"
+      ],
+      "notebook": "notebooks/gold/nb_gold_ecqm_vte_108.py",
+      "sql_script": "sql_scripts/gold/ecqm_vte_108.sql",
+      "lookback_days": 3,
+      "enabled": false
+    },
+    {
+      "measure_code": "CMS816_HYPOGLYCEMIA",
+      "cms_id": "CMS816v3",
+      "title": "Hospital Harm - Severe Hypoglycemia",
+      "measure_type": "ecqm",
+      "reporting_frequency": "monthly",
+      "gold_table": "gold_ecqm_hypoglycemia_816",
+      "silver_tables_required": [
+        "silver_lakehouse.fact_inpatient_admission",
+        "silver_lakehouse.fact_observation",
+        "silver_lakehouse.fact_medication_admin",
+        "silver_lakehouse.dim_patient"
+      ],
+      "ehr_source_tables": [
+        "F_IP_HSP_ADMISSION",
+        "PAT_ENC_HSP"
+      ],
+      "notebook": "notebooks/gold/nb_gold_ecqm_hypoglycemia_816.py",
+      "sql_script": "sql_scripts/gold/ecqm_hypoglycemia_816.sql",
+      "lookback_days": 3,
+      "enabled": false
+    },
+    {
+      "measure_code": "QIP_BOUNCEBACK",
+      "cms_id": "QIP-AAB",
+      "title": "All-Cause Bounceback (ED Return Within 72h)",
+      "measure_type": "qip",
+      "reporting_frequency": "monthly",
+      "gold_table": "gold_qip_bounceback",
+      "silver_tables_required": [
+        "silver_lakehouse.fact_ed_encounter",
+        "silver_lakehouse.dim_patient"
+      ],
+      "ehr_source_tables": [
+        "F_ED_ENCOUNTERS",
+        "PATIENT"
+      ],
+      "notebook": "notebooks/gold/nb_gold_qip_bounceback.py",
+      "sql_script": "sql_scripts/gold/qip_bounceback.sql",
+      "lookback_days": 5,
+      "enabled": false
+    }
+  ],
+
+  "reporting_periods": {
+    "default_start_offset_months": -12,
+    "default_end_offset_days": 0,
+    "fiscal_year_start_month": 10
+  },
+
+  "value_set_source": {
+    "type": "json_file",
+    "path": "config/value_sets/",
+    "reference_repo": "hdp-api/app/applicaionconfig/valuesetconfig.json"
+  }
+}

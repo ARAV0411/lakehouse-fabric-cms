@@ -1,0 +1,115 @@
+{
+  "name": "04_Transform_Gold",
+  "objectType": "Pipeline",
+  "properties": {
+    "description": "Reads measure_config.json, filters enabled measures matching the requested measure_codes parameter, and runs the corresponding Gold notebook per measure via ForEach.",
+    "activities": [
+      {
+        "name": "Read_Measure_Config",
+        "type": "Lookup",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.00:05:00",
+          "retry": 1
+        },
+        "typeProperties": {
+          "source": {
+            "type": "JsonSource",
+            "storeSettings": {
+              "type": "AzureBlobFSReadSettings",
+              "recursive": false
+            }
+          },
+          "dataset": {
+            "referenceName": "DS_Config_Json",
+            "type": "DatasetReference",
+            "parameters": {
+              "file_path": "config/measure_config.json"
+            }
+          },
+          "firstRowOnly": false
+        }
+      },
+      {
+        "name": "ForEach_Measure",
+        "type": "ForEach",
+        "dependsOn": [
+          {
+            "activity": "Read_Measure_Config",
+            "dependencyConditions": ["Succeeded"]
+          }
+        ],
+        "typeProperties": {
+          "items": {
+            "value": "@activity('Read_Measure_Config').output.value[0].gold_measures",
+            "type": "Expression"
+          },
+          "isSequential": false,
+          "batchCount": 3,
+          "activities": [
+            {
+              "name": "Check_Measure_Enabled",
+              "type": "IfCondition",
+              "dependsOn": [],
+              "typeProperties": {
+                "expression": {
+                  "value": "@and(item().enabled, contains(pipeline().parameters.measure_codes, item().measure_code))",
+                  "type": "Expression"
+                },
+                "ifTrueActivities": [
+                  {
+                    "name": "Run_Gold_Measure_Notebook",
+                    "type": "TridentNotebook",
+                    "dependsOn": [],
+                    "policy": {
+                      "timeout": "2.00:00:00",
+                      "retry": 1,
+                      "retryIntervalInSeconds": 120
+                    },
+                    "typeProperties": {
+                      "notebookId": {
+                        "value": "@item().notebook_id",
+                        "type": "Expression"
+                      },
+                      "workspaceId": "{{workspace_id}}",
+                      "parameters": {
+                        "measure_code": {
+                          "value": "@item().measure_code",
+                          "type": "string"
+                        },
+                        "reporting_date": {
+                          "value": "@pipeline().parameters.reporting_date",
+                          "type": "string"
+                        },
+                        "lookback_days": {
+                          "value": "@string(item().lookback_days)",
+                          "type": "string"
+                        },
+                        "gold_table": {
+                          "value": "@item().gold_table",
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "parameters": {
+      "reporting_date": {
+        "type": "string",
+        "defaultValue": "@formatDateTime(utcnow(), 'yyyy-MM-dd')"
+      },
+      "measure_codes": {
+        "type": "array",
+        "defaultValue": ["HRRP_READMISSION_30D"]
+      }
+    },
+    "variables": {},
+    "annotations": []
+  }
+}
